@@ -1,0 +1,638 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Calculadora de Promedios</title>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800&display=swap');
+
+        * {
+            box-sizing: border-box;
+            font-family: 'Inter', sans-serif;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        body {
+            margin: 0;
+            padding: 0;
+            background: #d1d5db;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+        }
+
+        .app-container {
+            width: 100%;
+            max-width: 500px;
+            background-color: #e5e5e5;
+            display: flex;
+            flex-direction: column;
+            position: relative;
+            height: 85vh;
+            max-height: 800px;
+            border-radius: 20px;
+            box-shadow: 0 15px 35px rgba(0,0,0,0.2);
+            overflow: hidden;
+        }
+
+        @media (max-width: 600px) {
+            .app-container {
+                height: 100vh;
+                max-height: none;
+                border-radius: 0;
+                box-shadow: none;
+            }
+        }
+
+        /* --- VISTAS (Pantallas) --- */
+        .view-screen {
+            display: flex;
+            flex-direction: column;
+            height: 100%;
+            padding: 25px 15px 110px 15px;
+            overflow-y: auto;
+            overflow-x: hidden;
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            background-color: #e5e5e5;
+            transition: transform 0.3s ease;
+            transform: translateX(100%);
+            z-index: 5;
+        }
+
+        #main-view {
+            transform: translateX(0); 
+            z-index: 1;
+        }
+
+        .view-screen.active {
+            transform: translateX(0);
+            z-index: 10;
+        }
+
+        /* Pestañas */
+        .tabs {
+            display: flex;
+            margin-bottom: 20px;
+        }
+
+        .tab-btn {
+            flex: 1;
+            padding: 12px;
+            border: none;
+            background: none;
+            font-size: 16px;
+            font-weight: 600;
+            color: #666;
+            cursor: pointer;
+            border-radius: 25px;
+            transition: all 0.3s ease;
+        }
+
+        .tab-btn.active {
+            background-color: #eab308;
+            color: #222;
+        }
+
+        /* Resultado */
+        .result-display {
+            background: linear-gradient(180deg, #9ca3af 0%, #6b7280 100%);
+            border-radius: 15px;
+            padding: 25px 20px;
+            text-align: center;
+            color: #1f2937;
+            margin-bottom: 15px;
+            box-shadow: inset 0 2px 5px rgba(255,255,255,0.3);
+        }
+
+        .result-display h1 {
+            font-size: 60px;
+            font-weight: 800;
+            margin: 0;
+            letter-spacing: -2px;
+            line-height: 1;
+        }
+
+        .result-display p {
+            margin: 10px 0 0 0;
+            font-size: 14px;
+            font-weight: 600;
+            color: #374151;
+        }
+
+        /* Cabecera de la tabla */
+        .table-header {
+            display: flex;
+            margin-bottom: 10px;
+            font-weight: 600;
+            font-size: 14px;
+            color: #4b5563;
+            text-align: center;
+            padding: 0 5px;
+        }
+
+        .col-name { flex: 2.5; text-align: left; padding-left: 15px; }
+        .col-value { flex: 1; }
+        .col-grade { flex: 1; }
+        .col-action { width: 35px; } 
+        
+        .header-porcentaje { color: #10b981; }
+        .header-porcentaje.error { color: #ef4444; }
+
+        /* Filas */
+        .row-container {
+            display: flex;
+            gap: 8px;
+            align-items: center;
+            margin-bottom: 10px;
+        }
+
+        /* Inputs de texto para evitar el bug de los números con coma */
+        input[type="text"], input[type="number"] {
+            border: 1px solid #9ca3af;
+            border-radius: 10px;
+            padding: 12px;
+            font-size: 15px;
+            background-color: transparent;
+            outline: none;
+            color: #374151;
+            text-align: center;
+            font-weight: 500;
+            width: 100%;
+            transition: border-color 0.2s;
+        }
+
+        input:focus {
+            border-color: #eab308;
+            background-color: rgba(255,255,255,0.4);
+        }
+
+        input:disabled {
+            background-color: rgba(156, 163, 175, 0.2);
+            border-color: #d1d5db;
+            color: #6b7280;
+            font-weight: 800;
+            cursor: not-allowed;
+        }
+
+        /* Estilo si el porcentaje se pasa de 100: Borde y fondo rojo, pero TEXTO VISIBLE */
+        input.input-error {
+            border-color: #ef4444;
+            background-color: rgba(239, 68, 68, 0.1);
+            /* No cambiamos el color del texto para que se pueda leer */
+        }
+
+        .input-name { flex: 2.5; text-align: left; padding-left: 12px; }
+        .input-value, .input-grade { flex: 1; }
+
+        /* Botón de entrar a sub-calculadora */
+        .btn-enter {
+            width: 35px;
+            height: 35px;
+            border-radius: 10px;
+            border: 1px solid #9ca3af;
+            background: transparent;
+            color: #4b5563;
+            font-size: 18px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            cursor: pointer;
+            flex-shrink: 0;
+        }
+
+        .btn-enter:hover {
+            background-color: #d1d5db;
+        }
+
+        .btn-enter.has-data {
+            background-color: #eab308;
+            border-color: #eab308;
+            color: #222;
+        }
+
+        /* Botón de volver en sub-pantalla */
+        .back-btn {
+            align-self: flex-start;
+            background: none;
+            border: none;
+            font-size: 16px;
+            font-weight: 600;
+            color: #4b5563;
+            cursor: pointer;
+            padding: 0;
+            margin-bottom: 15px;
+            display: flex;
+            align-items: center;
+            gap: 5px;
+        }
+
+        .sub-title {
+            font-size: 18px;
+            font-weight: 800;
+            color: #1f2937;
+            margin-bottom: 15px;
+            text-align: center;
+        }
+
+        /* --- BOTONES FLOTANTES --- */
+        .controls {
+            position: absolute;
+            bottom: 25px;
+            left: 0;
+            width: 100%;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            gap: 15px;
+            padding: 0 20px;
+            z-index: 10;
+            background: linear-gradient(to top, #e5e5e5 70%, transparent);
+        }
+
+        .ctrl-btn {
+            width: 60px;
+            height: 60px;
+            border-radius: 50%;
+            border: none;
+            font-size: 26px;
+            font-weight: 600;
+            color: white;
+            cursor: pointer;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.15);
+            transition: transform 0.1s;
+        }
+
+        .ctrl-btn:active { transform: scale(0.92); }
+
+        .btn-add { background-color: #2d3748; } 
+        .btn-remove { background-color: #d1d5db; color: #9ca3af; } 
+        .btn-clear { background-color: #6b7280; font-size: 22px; } 
+        .btn-calc { background-color: #eab308; color: #222; font-size: 28px; } 
+    </style>
+</head>
+<body>
+
+    <div class="app-container">
+        
+        <!-- ================= VISTA PRINCIPAL ================= -->
+        <div id="main-view" class="view-screen">
+            <div class="tabs">
+                <button id="tab-ponderado" class="tab-btn active" onclick="switchTab('ponderado')">Ponderado</button>
+                <button id="tab-notas" class="tab-btn" onclick="switchTab('notas')">De notas</button>
+            </div>
+
+            <div class="result-display">
+                <h1 id="main-result">0,0</h1>
+                <p id="main-count">Cantidad calculada: 0</p>
+            </div>
+
+            <div class="table-header" id="main-header">
+                <div class="col-name">Nombre</div>
+                <div class="col-value" id="header-value">Créditos</div>
+                <div class="col-grade">Nota</div>
+                <div class="col-action"></div>
+            </div>
+
+            <div id="main-rows">
+                <!-- Filas principales -->
+            </div>
+
+            <div class="controls">
+                <button class="ctrl-btn btn-add" onclick="addMainRow()">+</button>
+                <button class="ctrl-btn btn-remove" onclick="removeMainRow()">-</button>
+                <button class="ctrl-btn btn-clear" onclick="clearMain()">C</button>
+                <button class="ctrl-btn btn-calc" onclick="calculateMain(false)">=</button>
+            </div>
+        </div>
+
+        <!-- ================= VISTA SUB-CALCULADORA ================= -->
+        <div id="sub-view" class="view-screen">
+            <button class="back-btn" onclick="closeSubView()">← Volver y Guardar</button>
+            
+            <div class="sub-title" id="sub-view-title">Calculando...</div>
+
+            <div class="result-display">
+                <h1 id="sub-result">0,0</h1>
+                <p id="sub-count">Cantidad calculada: 0</p>
+            </div>
+
+            <div class="table-header">
+                <div class="col-name">Sub-Nota</div>
+                <div class="col-value" id="sub-header-value">%</div>
+                <div class="col-grade">Nota</div>
+                <div class="col-action"></div>
+            </div>
+
+            <div id="sub-rows">
+                <!-- Filas de la sub-pantalla -->
+            </div>
+
+            <div class="controls">
+                <button class="ctrl-btn btn-add" onclick="addSubRow()">+</button>
+                <button class="ctrl-btn btn-remove" onclick="removeSubRow()">-</button>
+                <button class="ctrl-btn btn-clear" onclick="clearSub()">C</button>
+                <button class="ctrl-btn btn-calc" onclick="calculateSub(false)">=</button>
+            </div>
+        </div>
+
+    </div>
+
+    <script>
+        let currentMode = 'ponderado'; 
+        
+        // Memoria para los datos de las sub-calculadoras
+        let subCalculatorData = []; 
+        let currentMainRowIndex = null; 
+
+        // --- NAVEGACIÓN ---
+        function switchTab(mode) {
+            currentMode = mode;
+            document.getElementById('tab-ponderado').classList.toggle('active', mode === 'ponderado');
+            document.getElementById('tab-notas').classList.toggle('active', mode === 'notas');
+            
+            const headerValue = document.getElementById('header-value');
+            const subHeaderValue = document.getElementById('sub-header-value');
+            
+            if (mode === 'notas') {
+                headerValue.textContent = "100%";
+                subHeaderValue.textContent = "100%";
+                headerValue.classList.add('header-porcentaje');
+                subHeaderValue.classList.add('header-porcentaje');
+            } else {
+                headerValue.textContent = "Créditos";
+                subHeaderValue.textContent = "Créditos";
+                headerValue.classList.remove('header-porcentaje');
+                subHeaderValue.classList.remove('header-porcentaje');
+            }
+
+            clearMain(); 
+        }
+
+        // --- VISTA PRINCIPAL ---
+        function addMainRow() {
+            const container = document.getElementById('main-rows');
+            const row = document.createElement('div');
+            row.className = 'row-container';
+            
+            // Cambiado a type="text" inputmode="decimal" para aceptar comas y puntos
+            row.innerHTML = `
+                <input type="text" class="input-name" placeholder="Materia">
+                <input type="text" inputmode="decimal" class="input-value" placeholder="${currentMode === 'ponderado' ? 'Créd.' : '%'}" oninput="checkMainPercentages(); calculateMain(true)">
+                <input type="text" inputmode="decimal" class="input-grade" placeholder="Nota" oninput="calculateMain(true)">
+                <button class="btn-enter" onclick="openSubView(this)">→</button>
+            `;
+            container.appendChild(row);
+            calculateMain(true);
+        }
+
+        function removeMainRow() {
+            const container = document.getElementById('main-rows');
+            if (container.children.length > 1) {
+                // Si borramos una fila, también borramos su memoria de sub-notas
+                subCalculatorData.pop(); 
+                container.removeChild(container.lastElementChild);
+                checkMainPercentages();
+                calculateMain(true);
+            }
+        }
+
+        function checkMainPercentages() {
+            if (currentMode !== 'notas') return;
+            const rows = document.querySelectorAll('#main-rows .row-container');
+            let sum = 0;
+            
+            rows.forEach(row => {
+                const val = parseFloat(row.querySelector('.input-value').value.replace(',', '.')) || 0;
+                sum += val;
+            });
+
+            const header = document.getElementById('header-value');
+            const inputs = document.querySelectorAll('#main-rows .input-value');
+
+            if (sum > 100) {
+                header.classList.add('error');
+                inputs.forEach(input => input.classList.add('input-error'));
+            } else {
+                header.classList.remove('error');
+                inputs.forEach(input => input.classList.remove('input-error'));
+            }
+        }
+
+        function calculateMain(isRealTime = false) {
+            const rows = document.querySelectorAll('#main-rows .row-container');
+            let total = 0;
+            let sumVal = 0;
+            let validRows = 0;
+
+            rows.forEach(row => {
+                // Usamos .replace(',', '.') para que acepte tanto 4,0 como 4.0
+                const valInput = parseFloat(row.querySelector('.input-value').value.replace(',', '.'));
+                const gradeInput = parseFloat(row.querySelector('.input-grade').value.replace(',', '.'));
+
+                if (!isNaN(valInput) && !isNaN(gradeInput)) {
+                    if (currentMode === 'ponderado') {
+                        total += (valInput * gradeInput);
+                        sumVal += valInput;
+                    } else {
+                        total += (valInput * gradeInput) / 100;
+                        sumVal += valInput;
+                    }
+                    validRows++;
+                }
+            });
+
+            let result = 0;
+            if (currentMode === 'ponderado' && sumVal > 0) {
+                result = total / sumVal;
+            } else if (currentMode === 'notas') {
+                result = total; 
+            }
+
+            document.getElementById('main-result').textContent = result.toFixed(1).replace('.', ',');
+            document.getElementById('main-count').textContent = `Cantidad calculada: ${validRows}`;
+        }
+
+        function clearMain() {
+            const container = document.getElementById('main-rows');
+            container.innerHTML = '';
+            subCalculatorData = []; // Limpiamos memoria
+            addMainRow(); 
+            document.getElementById('main-result').textContent = '0,0';
+            document.getElementById('main-count').textContent = 'Cantidad calculada: 0';
+            checkMainPercentages();
+        }
+
+        // --- LÓGICA DE SUB-PANTALLA ---
+        function openSubView(btn) {
+            const mainRows = Array.from(document.querySelectorAll('#main-rows .row-container'));
+            currentMainRowIndex = mainRows.indexOf(btn.closest('.row-container'));
+            
+            const mainRow = mainRows[currentMainRowIndex];
+            const name = mainRow.querySelector('.input-name').value || 'Materia sin nombre';
+            
+            document.getElementById('sub-view-title').textContent = `Desglose de: ${name}`;
+
+            const subRowsContainer = document.getElementById('sub-rows');
+            subRowsContainer.innerHTML = '';
+            
+            if (subCalculatorData[currentMainRowIndex] && subCalculatorData[currentMainRowIndex].length > 0) {
+                subCalculatorData[currentMainRowIndex].forEach(data => {
+                    createSubRowElement(data.name, data.val, data.grade);
+                });
+            } else {
+                createSubRowElement('', '', ''); 
+            }
+
+            calculateSub(true);
+            
+            document.getElementById('main-view').classList.remove('active');
+            document.getElementById('sub-view').classList.add('active');
+        }
+
+        function closeSubView() {
+            // 1. Guardar datos actuales de la sub-pantalla
+            const subRows = document.querySelectorAll('#sub-rows .row-container');
+            let savedData = [];
+            
+            subRows.forEach(row => {
+                savedData.push({
+                    name: row.querySelector('.input-name').value,
+                    val: row.querySelector('.input-value').value,
+                    grade: row.querySelector('.input-grade').value
+                });
+            });
+            subCalculatorData[currentMainRowIndex] = savedData;
+
+            // 2. Pasar el resultado a la fila principal
+            const mainRow = document.querySelectorAll('#main-rows .row-container')[currentMainRowIndex];
+            const subResult = document.getElementById('sub-result').textContent;
+            
+            const mainGradeInput = mainRow.querySelector('.input-grade');
+            const enterBtn = mainRow.querySelector('.btn-enter');
+
+            if (subResult !== '0,0' && savedData.length > 0) {
+                mainGradeInput.value = subResult; // Al ser type="text", acepta la coma perfectamente
+                mainGradeInput.disabled = true; // Solo bloqueamos la nota calculada
+                enterBtn.classList.add('has-data'); 
+            } else {
+                mainGradeInput.disabled = false;
+                mainGradeInput.value = '';
+                enterBtn.classList.remove('has-data');
+            }
+
+            // 3. Volver y recalcular
+            document.getElementById('sub-view').classList.remove('active');
+            document.getElementById('main-view').classList.add('active');
+            
+            checkMainPercentages();
+            calculateMain(true);
+        }
+
+        function createSubRowElement(name, val, grade) {
+            const container = document.getElementById('sub-rows');
+            const row = document.createElement('div');
+            row.className = 'row-container';
+            
+            row.innerHTML = `
+                <input type="text" class="input-name" placeholder="Corte" value="${name}">
+                <input type="text" inputmode="decimal" class="input-value" placeholder="%" value="${val}" oninput="checkSubPercentages(); calculateSub(true)">
+                <input type="text" inputmode="decimal" class="input-grade" placeholder="Nota" value="${grade}" oninput="calculateSub(true)">
+                <div class="col-action"></div>
+            `;
+            container.appendChild(row);
+        }
+
+        function addSubRow() {
+            createSubRowElement('', '', '');
+            calculateSub(true);
+        }
+
+        function removeSubRow() {
+            const container = document.getElementById('sub-rows');
+            if (container.children.length > 1) {
+                container.removeChild(container.lastElementChild);
+                checkSubPercentages();
+                calculateSub(true);
+            }
+        }
+
+        function clearSub() {
+            const inputs = document.querySelectorAll('#sub-rows input');
+            inputs.forEach(input => input.value = '');
+            calculateSub(true);
+            checkSubPercentages();
+        }
+
+        function checkSubPercentages() {
+            if (currentMode !== 'notas') return;
+            const rows = document.querySelectorAll('#sub-rows .row-container');
+            let sum = 0;
+            
+            rows.forEach(row => {
+                const val = parseFloat(row.querySelector('.input-value').value.replace(',', '.')) || 0;
+                sum += val;
+            });
+
+            const subHeader = document.getElementById('sub-header-value');
+            const inputs = document.querySelectorAll('#sub-rows .input-value');
+
+            if (sum > 100) {
+                subHeader.classList.add('error');
+                inputs.forEach(input => input.classList.add('input-error'));
+            } else {
+                subHeader.classList.remove('error');
+                inputs.forEach(input => input.classList.remove('input-error'));
+            }
+        }
+
+        function calculateSub(isRealTime = false) {
+            const rows = document.querySelectorAll('#sub-rows .row-container');
+            let total = 0;
+            let sumVal = 0;
+            let validRows = 0;
+
+            rows.forEach(row => {
+                const valInput = parseFloat(row.querySelector('.input-value').value.replace(',', '.'));
+                const gradeInput = parseFloat(row.querySelector('.input-grade').value.replace(',', '.'));
+
+                if (!isNaN(valInput) && !isNaN(gradeInput)) {
+                    if (currentMode === 'ponderado') {
+                        total += (valInput * gradeInput);
+                        sumVal += valInput;
+                    } else {
+                        total += (valInput * gradeInput) / 100;
+                        sumVal += valInput;
+                    }
+                    validRows++;
+                }
+            });
+
+            let result = 0;
+            if (currentMode === 'ponderado' && sumVal > 0) {
+                result = total / sumVal;
+            } else if (currentMode === 'notas') {
+                result = total; 
+            }
+
+            document.getElementById('sub-result').textContent = result.toFixed(1).replace('.', ',');
+            document.getElementById('sub-count').textContent = `Cantidad calculada: ${validRows}`;
+            
+            if (!isRealTime && currentMode === 'notas' && sumVal !== 100 && sumVal > 0) {
+                alert("Ojo: Los porcentajes de este desglose suman " + sumVal + "%. Deberían sumar 100%.");
+            }
+        }
+
+        window.onload = function() {
+            switchTab('notas'); 
+        };
+    </script>
+</body>
+</html>
